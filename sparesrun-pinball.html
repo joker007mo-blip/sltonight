@@ -539,7 +539,7 @@
     <!-- Start / Game Over Overlay -->
     <div class="overlay" id="overlay">
       <h2 id="overlayTitle">SPARE'S RUN</h2>
-      <div class="sub" id="overlaySub">CLEAR THE FLOOR • REPAIR THE MAKER</div>
+      <div class="sub" id="overlaySub">TWO-LEVEL TABLE • CLEAR THE FLOOR</div>
       <div class="final-score" id="finalScore" style="display:none;">0</div>
       <button class="play-btn" id="startBtn">PLAY</button>
     </div>
@@ -553,7 +553,7 @@
     <button class="ctrl-btn" id="rightBtn">RIGHT ▶</button>
   </div>
   <div class="hints">
-    <b>A / Z / ◀</b> Left &nbsp;•&nbsp; <b>D / / / ▶</b> Right &nbsp;•&nbsp; <b>SPACE / ▼</b> Launch &nbsp;•&nbsp; <b>▲ / SHIFT</b> Nudge
+    <b>A / Z / ◀</b> Left &nbsp;•&nbsp; <b>D / / / ▶</b> Right &nbsp;•&nbsp; <b>SPACE / ▼</b> Launch &nbsp;•&nbsp; <b>▲ / SHIFT</b> Nudge / Magna-Save
   </div>
 
   <div class="hazard-bar" style="margin-top:5px;"></div>
@@ -799,8 +799,12 @@
     vx: 0,
     vy: 0,
     inShooter: true,
+    deck: 'lower',
     trail: []
   };
+
+  let magnaLeft = 2;
+  let rampCooldown = 0;
 
   // Particles & Floating Popups
   const particles = [];
@@ -812,8 +816,8 @@
   // Static wall segments: { x1, y1, x2, y2, rest, color, width, type }
   const walls = [];
 
-  function addWall(x1, y1, x2, y2, rest = 0.52, color = '#3c4d69', width = 4, type = 'wall') {
-    walls.push({ x1, y1, x2, y2, rest, color, width, type });
+  function addWall(x1, y1, x2, y2, rest = 0.52, color = '#3c4d69', width = 4, type = 'wall', deck = 'lower') {
+    walls.push({ x1, y1, x2, y2, rest, color, width, type, deck });
   }
 
   function addArc(cx, cy, r, startA, endA, segs, rest = 0.55, color = '#4c6082', width = 4) {
@@ -841,91 +845,140 @@
   // Shooter lane divider wall (stops at y=200 so ball exits upper arch)
   addWall(PLAY_RIGHT, 204, PLAY_RIGHT, 742, 0.45, '#4b5e7c', 5);
 
-  // Outer left wall
-  addWall(PLAY_LEFT, 218, PLAY_LEFT, 610, 0.48, '#f5c400', 5);
+  // Outer left cabinet rail — runs the full length so the ball cannot leave the side
+  addWall(PLAY_LEFT, 218, PLAY_LEFT, 780, 0.48, '#f5c400', 5);
 
-  // Bottom apron walls guiding outlanes toward drain
-  addWall(PLAY_LEFT, 610, 140, 742, 0.4, '#f5c400', 5);
-  addWall(PLAY_RIGHT, 610, 294, 742, 0.4, '#f5c400', 5);
+  // ---- Lower playfield lanes (Williams-style) ----
+  // Left outlane is the chute between the cabinet wall (x=22) and this guide.
+  // The guide meets the flipper pivot so there is no gap beside the flipper.
+  // Only the outlane mouth and the center gap between flipper tips can drain.
+  addWall(78, 500, 78, 648, 0.62, '#f5c400', 5);
+  addWall(78, 648, 132, 684, 0.55, '#f5c400', 5);
+  addWall(132, 690, 96, 780, 0.35, '#f5c400', 5); // seals under the left flipper
 
-  // Left & Right Inlane guides (smoothly feed ball onto flippers!)
+  // Right outlane sits just left of the shooter divider and mirrors the left.
+  addWall(356, 500, 356, 648, 0.62, '#f5c400', 5);
+  addWall(356, 648, 302, 684, 0.55, '#f5c400', 5);
+  addWall(302, 690, 338, 780, 0.35, '#f5c400', 5);
+
+  // Inlane feed rails — roll a saved ball onto the flipper, not into the gap
+  addWall(112, 508, 128, 640, 0.5, '#00e5ff', 3.5);
+  addWall(322, 508, 306, 640, 0.5, '#00e5ff', 3.5);
+
+  // Knight ramp (right orbit) — inner rail. A strong up-shot enters the loft.
+  addWall(370, 455, 370, 168, 0.42, '#ff2ebd', 4);
   // Pop Bumpers (aligned with Spare's Run board zones)
   const bumpers = [
-    // Top-left: BELL / BUZZER
-    { id: 'bell', x: 100, y: 162, r: 24, color: '#f5c400', label: 'BELL', points: 250, kick: 520, flash: 0, type: 'bell' },
-    // Upper-right: MAKER CORE cluster (3 high-energy pop bumpers)
-    { id: 'mc1', x: 306, y: 182, r: 22, color: '#00e5ff', label: 'CORE', points: 150, kick: 560, flash: 0, type: 'core' },
-    { id: 'mc2', x: 362, y: 224, r: 22, color: '#ff2ebd', label: 'CORE', points: 150, kick: 560, flash: 0, type: 'core' },
-    { id: 'mc3', x: 302, y: 258, r: 22, color: '#4d7cff', label: 'CORE', points: 150, kick: 560, flash: 0, type: 'core' },
-    // Mid-left: EMP TOWER
-    { id: 'emp', x: 106, y: 312, r: 25, color: '#00c8ff', label: 'EMP', points: 200, kick: 540, flash: 0, type: 'emp' },
-    // Mid-right: POOL HOVER ZONE
-    { id: 'pool', x: 274, y: 392, r: 27, color: '#00ffd5', label: 'HOVER', points: 200, kick: 530, flash: 0, type: 'pool' },
-    // Upper-center: ROCKET target bumper
-    { id: 'rocket', x: 228, y: 215, r: 17, color: '#ff5252', label: 'RCKT', points: 300, kick: 550, flash: 0, type: 'core' }
+    { id: 'bell', x: 150, y: 390, r: 22, color: '#f5c400', label: 'BELL', points: 250, kick: 520, flash: 0, type: 'bell', deck: 'lower' },
+    { id: 'mc1', x: 188, y: 168, r: 20, color: '#00e5ff', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'mc2', x: 248, y: 148, r: 20, color: '#ff2ebd', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'mc3', x: 228, y: 208, r: 18, color: '#4d7cff', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'emp', x: 118, y: 430, r: 22, color: '#00c8ff', label: 'EMP', points: 200, kick: 500, flash: 0, type: 'emp', deck: 'lower' },
+    { id: 'pool', x: 250, y: 430, r: 24, color: '#00ffd5', label: 'HOVER', points: 200, kick: 500, flash: 0, type: 'pool', deck: 'lower' },
+    { id: 'rocket', x: 300, y: 188, r: 16, color: '#ff5252', label: 'RCKT', points: 300, kick: 520, flash: 0, type: 'core', deck: 'upper' }
   ];
 
   // Top-center: TRANSPORTER PAD (3 rollover lanes to advance multiplier 1x -> 5x)
   const rollovers = [
-    { x: 178, y: 112, r: 16, lit: false, cooldown: 0 },
-    { x: 217, y: 102, r: 16, lit: false, cooldown: 0 },
-    { x: 256, y: 112, r: 16, lit: false, cooldown: 0 }
+    { x: 150, y: 118, r: 13, lit: false, cooldown: 0 },
+    { x: 196, y: 108, r: 13, lit: false, cooldown: 0 },
+    { x: 242, y: 118, r: 13, lit: false, cooldown: 0 }
   ];
-  // Small lane dividers between rollovers
-  addWall(197, 86, 197, 130, 0.5, '#2dff7a', 3);
-  addWall(237, 86, 237, 130, 0.5, '#2dff7a', 3);
+  addWall(172, 96, 172, 132, 0.5, '#2dff7a', 3, 'wall', 'upper');
+  addWall(220, 96, 220, 132, 0.5, '#2dff7a', 3, 'wall', 'upper');
+
+  // Loft (second story). Missing the upper flippers DROPS you to the main
+  // flippers — it does not drain. That is the Black Knight rule.
+  // Loft shell is solid on the main deck (the ball plays around it, not through it).
+  // Upper deck uses the same walls but has no floor, so a miss drops back down.
+  addWall(64, 96, 330, 96, 0.4, '#ff2ebd', 4, 'wall', 'both');
+  addWall(64, 96, 64, 276, 0.5, '#ff2ebd', 4, 'wall', 'both');
+  addWall(330, 96, 330, 210, 0.5, '#ff2ebd', 4, 'wall', 'both');
+  addWall(64, 276, 330, 276, 0.35, '#ff2ebd', 5, 'wall', 'lower');
+  addWall(64, 248, 108, 292, 0.45, '#ff2ebd', 4, 'wall', 'upper');
+  addWall(330, 230, 286, 292, 0.45, '#ff2ebd', 4, 'wall', 'upper');
 
   // Upper-left: EVILBOT NEST (bank of 3 amber/red drop targets)
   const dropTargets = [
-    { x: 52, y: 242, r: 10, hit: false, color: '#ff5252' },
-    { x: 52, y: 270, r: 10, hit: false, color: '#ff8c00' },
-    { x: 52, y: 298, r: 10, hit: false, color: '#ff5252' }
+    { x: 48, y: 340, r: 10, hit: false, color: '#ff5252' },
+    { x: 48, y: 368, r: 10, hit: false, color: '#ff8c00' },
+    { x: 48, y: 396, r: 10, hit: false, color: '#ff5252' }
   ];
 
-  // Add slingshot passive back/bottom edges to walls
-  // Left slingshot: vertical back (0->1) & bottom (1->2)
-  addWall(102, 500, 102, 566, 0.55, '#ff8c00', 3.5);
-  addWall(102, 566, 146, 594, 0.55, '#ff8c00', 3.5);
-  // Right slingshot: vertical back (0->1) & bottom (1->2)
-  addWall(332, 500, 332, 566, 0.55, '#00e5ff', 3.5);
-  addWall(332, 566, 288, 594, 0.55, '#00e5ff', 3.5);
+  // Slingshots sit above the inlanes and kick back to the flippers
+  addWall(108, 500, 108, 558, 0.55, '#ff8c00', 3.5);
+  addWall(108, 558, 150, 586, 0.55, '#ff8c00', 3.5);
+  addWall(326, 500, 326, 558, 0.55, '#00e5ff', 3.5);
+  addWall(326, 558, 284, 586, 0.55, '#00e5ff', 3.5);
 
-  // Slingshot triangular bumpers (active hypotenuses kick the ball diagonally upward)
   const slingshots = [
     {
-      pts: [{ x: 102, y: 500 }, { x: 102, y: 566 }, { x: 146, y: 594 }],
+      pts: [{ x: 108, y: 500 }, { x: 108, y: 558 }, { x: 150, y: 586 }],
       color: '#ff8c00',
-      kickX: 290,
-      kickY: -220,
+      kickX: 280,
+      kickY: -240,
       flash: 0
     },
     {
-      pts: [{ x: 332, y: 500 }, { x: 332, y: 566 }, { x: 288, y: 594 }],
+      pts: [{ x: 326, y: 500 }, { x: 326, y: 558 }, { x: 284, y: 586 }],
       color: '#00e5ff',
-      kickX: -290,
-      kickY: -220,
+      kickX: -280,
+      kickY: -240,
       flash: 0
     }
   ];
 
-  // Flippers (classic bottom pair, smooth gap)
+  // Rubber posts. Real tables use these so a ball cannot sneak past a pivot.
+  const posts = [
+    { x: 132, y: 676, r: 8, deck: 'lower' },
+    { x: 302, y: 676, r: 8, deck: 'lower' },
+    { x: 78, y: 500, r: 7, deck: 'lower' },
+    { x: 356, y: 500, r: 7, deck: 'lower' },
+    { x: 148, y: 258, r: 7, deck: 'upper' },
+    { x: 274, y: 258, r: 7, deck: 'upper' }
+  ];
+
+  // Lower flippers: rest-tip gap is a real center drain (~1 ball).
+  // Sides are closed by the lane guides + posts.
   const flippers = [
     {
       side: 'left',
-      px: 150, py: 654,
-      len: 60, rBase: 10, rTip: 6.5,
-      restAngle: 0.48,       // Angled down-right
-      upAngle: -0.58,        // Angled up-right
-      angle: 0.48,
+      deck: 'lower',
+      px: 132, py: 676,
+      len: 74, rBase: 11, rTip: 7,
+      restAngle: 0.50,
+      upAngle: -0.58,
+      angle: 0.50,
       omega: 0
     },
     {
       side: 'right',
-      px: 284, py: 654,
-      len: 60, rBase: 10, rTip: 6.5,
-      restAngle: Math.PI - 0.48,
+      deck: 'lower',
+      px: 302, py: 676,
+      len: 74, rBase: 11, rTip: 7,
+      restAngle: Math.PI - 0.50,
       upAngle: Math.PI + 0.58,
-      angle: Math.PI - 0.48,
+      angle: Math.PI - 0.50,
+      omega: 0
+    },
+    {
+      side: 'left',
+      deck: 'upper',
+      px: 148, py: 252,
+      len: 46, rBase: 8, rTip: 5.5,
+      restAngle: 0.55,
+      upAngle: -0.50,
+      angle: 0.55,
+      omega: 0
+    },
+    {
+      side: 'right',
+      deck: 'upper',
+      px: 274, py: 252,
+      len: 46, rBase: 8, rTip: 5.5,
+      restAngle: Math.PI - 0.55,
+      upAngle: Math.PI + 0.50,
+      angle: Math.PI - 0.55,
       omega: 0
     }
   ];
@@ -996,8 +1049,11 @@
     ball.vx = 0;
     ball.vy = 0;
     ball.inShooter = true;
+    ball.deck = 'lower';
     ball.trail = [];
     stuckTimer = 0;
+    magnaLeft = 2;
+    rampCooldown = 0;
     plunger.charge = 0;
     plunger.charging = false;
   }
@@ -1033,8 +1089,28 @@
     setMarquee('GAME OVER — HIT PLAY AGAIN', 5);
   }
 
+  function inOutlane() {
+    if (ball.deck !== 'lower' || ball.inShooter) return 0;
+    if (ball.x < 84 && ball.y > 530) return -1;
+    if (ball.x > 348 && ball.x < 410 && ball.y > 530) return 1;
+    return 0;
+  }
+
   function doNudge() {
     if (mode !== 'PLAYING' || ball.inShooter || tiltCooldown > 0) return;
+    const lane = inOutlane();
+    if (lane !== 0 && magnaLeft > 0) {
+      magnaLeft--;
+      tiltCooldown = 0.45;
+      ball.vx = lane < 0 ? 320 : -320;
+      ball.vy = -240;
+      ball.x += lane < 0 ? 18 : -18;
+      addShake(3.5);
+      sfx.ballSaved();
+      setMarquee(`MAGNA-SAVE  •  ${magnaLeft} LEFT`, 1.6);
+      spawnParticles(ball.x, ball.y, '#ff2ebd', 12, 180);
+      return;
+    }
     tiltCooldown = 0.55;
     tiltWarnings++;
     if (tiltWarnings >= 4) {
@@ -1049,7 +1125,7 @@
     ball.vy -= 130;
     addShake(4.5);
     sfx.nudge();
-    setMarquee('NUDGE!', 0.8);
+    setMarquee(lane !== 0 ? 'OUTLANE — NO MAGNA LEFT' : 'NUDGE!', 0.9);
   }
 
   // =========================================================================
@@ -1240,12 +1316,35 @@
         if (ball.vx > 0) ball.vx = -Math.abs(ball.vx) * 0.5;
       }
 
-      // Static walls
+      // Static walls — only the deck the ball is actually on
       for (const w of walls) {
+        if (w.deck !== ball.deck && w.deck !== 'both') continue;
         resolveWallCollision(w.x1, w.y1, w.x2, w.y2, w.rest);
       }
 
-      // Slingshot active hypotenuses
+      // Rubber posts
+      for (const post of posts) {
+        if (post.deck !== ball.deck) continue;
+        const pdx = ball.x - post.x;
+        const pdy = ball.y - post.y;
+        const minD = BALL_R + post.r;
+        const pDistSq = pdx * pdx + pdy * pdy;
+        if (pDistSq < minD * minD && pDistSq > 1e-6) {
+          const pDist = Math.sqrt(pDistSq);
+          const pnx = pdx / pDist;
+          const pny = pdy / pDist;
+          ball.x = post.x + pnx * (minD + 0.2);
+          ball.y = post.y + pny * (minD + 0.2);
+          const pvn = ball.vx * pnx + ball.vy * pny;
+          if (pvn < 0) {
+            ball.vx -= 1.55 * pvn * pnx;
+            ball.vy -= 1.55 * pvn * pny;
+          }
+        }
+      }
+
+      // Slingshot active hypotenuses (main deck only)
+      if (ball.deck === 'lower') {
       for (const sl of slingshots) {
         const p1 = sl.pts[2];
         const p2 = sl.pts[0];
@@ -1257,9 +1356,11 @@
           addScore(50, (p1.x + p2.x) * 0.5, (p1.y + p2.y) * 0.5 - 12, sl.color);
         }
       }
+      }
 
       // Pop Bumpers
       for (const b of bumpers) {
+        if (b.deck !== ball.deck) continue;
         const dx = ball.x - b.x;
         const dy = ball.y - b.y;
         const minDist = BALL_R + b.r;
@@ -1297,7 +1398,7 @@
 
       // Drop Targets (EVILBOT NEST)
       for (const t of dropTargets) {
-        if (t.hit) continue;
+        if (ball.deck !== 'lower' || t.hit) continue;
         const dx = ball.x - t.x;
         const dy = ball.y - t.y;
         const minDist = BALL_R + t.r;
@@ -1322,8 +1423,9 @@
         }
       }
 
-      // Flippers
+      // Flippers — lower pair on the main deck, upper pair on the loft
       for (const f of flippers) {
+        if (f.deck !== ball.deck) continue;
         resolveFlipperCollision(f);
       }
 
@@ -1334,7 +1436,37 @@
       }
     }
 
-    // Rollover lanes (TRANSPORTER PAD)
+    if (rampCooldown > 0) rampCooldown -= dt;
+
+    // Knight ramp: a hard shot up the right orbit climbs to the loft
+    if (ball.deck === 'lower' && !ball.inShooter && rampCooldown <= 0
+        && ball.x > 378 && ball.x < 408 && ball.y < 195 && ball.vy < -260) {
+      ball.deck = 'upper';
+      ball.x = 112;
+      ball.y = 178;
+      ball.vx = -40;
+      ball.vy = 40;
+      rampCooldown = 1.2;
+      sfx.bankClear();
+      addShake(3);
+      addScore(500, 220, 150, '#ff2ebd', 'LOFT!');
+      setMarquee('UPPER LOFT — CLEAR THE CORES', 2.2);
+    }
+
+    // Missing the loft flippers drops you back to the main flippers. Not a drain.
+    if (ball.deck === 'upper' && ball.y > 305) {
+      ball.deck = 'lower';
+      ball.x = Math.max(110, Math.min(320, ball.x));
+      ball.y = 360;
+      ball.vy = Math.max(180, Math.min(420, Math.abs(ball.vy)));
+      ball.vx *= 0.4;
+      rampCooldown = 0.8;
+      sfx.rollover(1);
+      setMarquee('LOFT DROP — BACK TO THE FLOOR', 1.6);
+    }
+
+    // Rollover lanes (TRANSPORTER PAD) — loft only
+    if (ball.deck === 'upper') {
     for (const r of rollovers) {
       if (r.cooldown > 0) r.cooldown -= dt;
       const d = Math.hypot(ball.x - r.x, ball.y - r.y);
@@ -1356,6 +1488,7 @@
           rollovers.forEach(ro => { ro.lit = false; });
         }
       }
+    }
     }
 
     // Ball-unstuck safeguard (outside shooter lane)
@@ -1379,8 +1512,8 @@
       ball.trail.shift();
     }
 
-    // Drain check
-    if (ball.y > H + BALL_R * 2) {
+    // Drain only on the main deck. The loft drops you back; it does not eat the ball.
+    if (ball.deck === 'lower' && ball.y > H + BALL_R * 2) {
       if (ballSaveTimer > 0) {
         sfx.ballSaved();
         resetBallToShooter();
@@ -1592,6 +1725,53 @@
     ctx.fillStyle = saveBlink ? '#2dff7a' : '#4a5a75';
     ctx.fillText('BALL', 217, 614);
     ctx.fillText('SAVE', 217, 623);
+    ctx.restore();
+  }
+
+  function drawPosts() {
+    for (const post of posts) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(post.x, post.y, post.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#e8eef8';
+      ctx.shadowColor = post.deck === 'upper' ? '#ff2ebd' : '#f5c400';
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#111';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  function drawLoft() {
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.55)';
+    ctx.strokeStyle = '#ff2ebd';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ff2ebd';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.rect(60, 92, 274, 188);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 46, 189, 0.85)';
+    ctx.font = '700 10px Chakra Petch, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('LOFT', 70, 112);
+    ctx.fillStyle = 'rgba(255, 46, 189, 0.7)';
+    ctx.font = '700 8px Share Tech Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('RAMP', 404, 340);
+    ctx.restore();
+
+    // Magna charges, drawn with the lower apron
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = '700 8px Share Tech Mono, monospace';
+    ctx.fillStyle = magnaLeft > 0 ? '#ff2ebd' : '#4a5568';
+    ctx.fillText(`MAGNA ${magnaLeft}`, 217, 640);
     ctx.restore();
   }
 
@@ -1866,9 +2046,11 @@
     }
 
     drawBackground(time);
+    drawLoft();
     drawRollovers();
     drawWalls();
     drawSlingshots();
+    drawPosts();
     drawDropTargets();
     drawBumpers(time);
     drawPlunger();
