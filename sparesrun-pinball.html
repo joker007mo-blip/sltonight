@@ -10,16 +10,16 @@
   @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Orbitron:wght@600;800;900&family=Share+Tech+Mono&display=swap');
 
   :root {
-    --bg-dark: #12160f;
-    --panel-bg: #1a2116;
-    --hazard-yellow: #e2b657;
-    --hazard-black: #1a140c;
-    --neon-green: #8fce78;
-    --neon-cyan: #e6c98a;
-    --neon-amber: #e09a3e;
-    --neon-magenta: #c46a4a;
-    --neon-red: #c4483a;
-    --metal-line: #3a4034;
+    --bg-dark: #07090e;
+    --panel-bg: #0f131c;
+    --hazard-yellow: #f5c400;
+    --hazard-black: #12141a;
+    --neon-green: #2dff7a;
+    --neon-cyan: #00e5ff;
+    --neon-amber: #ff8c00;
+    --neon-magenta: #ff2ebd;
+    --neon-red: #ff3855;
+    --metal-line: #283244;
   }
 
   * {
@@ -36,10 +36,11 @@
     height: 100%;
     overflow: hidden;
     background:
-      radial-gradient(circle at 50% 0%, rgba(140, 110, 50, 0.16), transparent 42%),
-      radial-gradient(circle at 80% 90%, rgba(40, 80, 40, 0.18), transparent 46%),
+      radial-gradient(circle at 50% 15%, rgba(0, 229, 255, 0.10), transparent 45%),
+      radial-gradient(circle at 80% 80%, rgba(255, 46, 189, 0.08), transparent 40%),
+      radial-gradient(circle at 15% 75%, rgba(45, 255, 122, 0.07), transparent 40%),
       var(--bg-dark);
-    color: #efe6d2;
+    color: #e6f0ff;
     font-family: 'Chakra Petch', sans-serif;
     display: flex;
     align-items: center;
@@ -55,12 +56,12 @@
     height: 98vh;
     max-height: 940px;
     width: min(96vw, 540px);
-    background: linear-gradient(180deg, #2a261c 0%, #141810 100%);
+    background: linear-gradient(180deg, #171d29 0%, #0d1118 100%);
     border-radius: 16px;
     padding: 8px;
     box-shadow:
       0 22px 60px rgba(0, 0, 0, 0.85),
-      0 0 0 2px #3d3424,
+      0 0 0 2px #2b3548,
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
     position: relative;
   }
@@ -84,8 +85,8 @@
   /* Arcade DMD LED Header */
   .dmd-header {
     width: 100%;
-    background: #100e0a;
-    border: 2px solid #4a3c28;
+    background: #06090e;
+    border: 2px solid #2a3447;
     border-radius: 8px;
     margin: 6px 0;
     padding: 6px 10px 5px;
@@ -93,7 +94,7 @@
     overflow: hidden;
     flex-shrink: 0;
     box-shadow:
-      inset 0 0 18px rgba(226, 182, 87, 0.12),
+      inset 0 0 18px rgba(0, 229, 255, 0.12),
       0 2px 10px rgba(0, 0, 0, 0.6);
   }
 
@@ -467,7 +468,7 @@
 </head>
 <body>
 
-<a href="index.html" style="position:fixed; top:8px; left:8px; z-index:100; color:#e6c98a; font-family:'Chakra Petch',sans-serif; font-size:0.8rem; text-decoration:none; background:rgba(12,14,10,0.72); padding:4px 10px; border-radius:6px; border:1px solid #4a3c28;">← SL Tonight</a>
+<a href="index.html" style="position:fixed; top:8px; left:8px; z-index:100; color:#00e5ff; font-family:'Chakra Petch',sans-serif; font-size:0.8rem; text-decoration:none; background:rgba(0,0,0,0.6); padding:4px 10px; border-radius:6px; border:1px solid #2b3548;">← SL Tonight</a>
 
 <div class="cabinet">
   <div class="hazard-bar"></div>
@@ -538,7 +539,7 @@
     <!-- Start / Game Over Overlay -->
     <div class="overlay" id="overlay">
       <h2 id="overlayTitle">SPARE'S RUN</h2>
-      <div class="sub" id="overlaySub">JUNGLE FACTORY • CLEAR THE FLOOR</div>
+      <div class="sub" id="overlaySub">TWO-LEVEL TABLE • CLEAR THE FLOOR</div>
       <div class="final-score" id="finalScore" style="display:none;">0</div>
       <button class="play-btn" id="startBtn">PLAY</button>
     </div>
@@ -791,29 +792,19 @@
     maxPull: 56
   };
 
-  function makeBall(opts = {}) {
-    return {
-      x: 435,
-      y: 695,
-      vx: 0,
-      vy: 0,
-      inShooter: true,
-      deck: 'lower',
-      trail: [],
-      captured: null,
-      captureT: 0,
-      poolLock: 0,
-      stuck: 0,
-      ...opts
-    };
-  }
-
-  let balls = [makeBall()];
-  let ball = balls[0];
+  // Ball state
+  const ball = {
+    x: 435,
+    y: 695,
+    vx: 0,
+    vy: 0,
+    inShooter: true,
+    deck: 'lower',
+    trail: []
+  };
 
   let magnaLeft = 2;
-  let repair = { nest: false, emp: false, bell: false, coreOpen: false, used: false };
-  let multiball = false;
+  let rampCooldown = 0;
 
   // Particles & Floating Popups
   const particles = [];
@@ -829,7 +820,7 @@
     walls.push({ x1, y1, x2, y2, rest, color, width, type, deck });
   }
 
-  function addArc(cx, cy, r, startA, endA, segs, rest = 0.55, color = '#5a4636', width = 4, deck = 'lower') {
+  function addArc(cx, cy, r, startA, endA, segs, rest = 0.55, color = '#4c6082', width = 4) {
     for (let i = 0; i < segs; i++) {
       const a1 = startA + (endA - startA) * (i / segs);
       const a2 = startA + (endA - startA) * ((i + 1) / segs);
@@ -838,86 +829,99 @@
         cy + Math.sin(a1) * r,
         cx + Math.cos(a2) * r,
         cy + Math.sin(a2) * r,
-        rest, color, width, 'wall', deck
+        rest, color, width, 'wall'
       );
     }
   }
 
-  const WOOD = '#5c4636';
+  // Build Outer Top Dome (guides launched ball cleanly around top into playfield)
+  // Smooth arch from shooter lane outer right wall (458, 175) across top to left wall (22, 175)
+  addArc(240, 218, 218, 0, -Math.PI, 26, 0.45, '#f5c400', 5);
 
-  // Ceiling and outer cabinet. The plunged ball rides a sky lane ABOVE the loft.
-  addWall(16, 20, 470, 20, 0.35, WOOD, 6);
-  addWall(LANE_RIGHT, 120, LANE_RIGHT, 748, 0.35, WOOD, 6);
-  addWall(PLAY_RIGHT, 748, LANE_RIGHT, 748, 0.08, WOOD, 6);
-  addWall(PLAY_RIGHT, 176, PLAY_RIGHT, 748, 0.4, '#4a3b30', 5);
-  addWall(PLAY_LEFT, 90, PLAY_LEFT, 790, 0.45, WOOD, 6);
+  // Outer right shooter wall
+  addWall(LANE_RIGHT, 218, LANE_RIGHT, 742, 0.35, '#f5c400', 5);
+  // Shooter lane bottom floor
+  addWall(PLAY_RIGHT, 742, LANE_RIGHT, 742, 0.1, '#f5c400', 5);
+  // Shooter lane divider wall (stops at y=200 so ball exits upper arch)
+  addWall(PLAY_RIGHT, 204, PLAY_RIGHT, 742, 0.45, '#4b5e7c', 5);
 
-  // Wide bend out of the shooter into the sky lane. Inner and outer stay far enough apart that the ball cannot pinch.
-  addArc(378, 116, 80, 0.05, -1.65, 12, 0.48, WOOD, 5, 'lower');
-  addArc(378, 116, 38, 0.15, -1.55, 10, 0.35, '#6a5038', 4, 'lower');
-  addWall(200, 36, 378, 36, 0.3, WOOD, 5);
-  addWall(200, 80, 360, 80, 0.22, '#6a5038', 4);
-  addWall(188, 36, 150, 96, 0.45, WOOD, 5);
-  addWall(188, 80, 156, 130, 0.3, '#6a5038', 4);
+  // Outer left cabinet rail — runs the full length so the ball cannot leave the side
+  addWall(PLAY_LEFT, 218, PLAY_LEFT, 780, 0.48, '#f5c400', 5);
 
-  // Outlane wall runs high so a plunged ball drops into the inlane, not the drain.
-  addWall(78, 140, 78, 648, 0.55, WOOD, 5);
-  addWall(78, 648, 132, 684, 0.5, WOOD, 5);
-  addWall(132, 690, 96, 780, 0.3, WOOD, 5);
-  addWall(356, 500, 356, 648, 0.55, WOOD, 5);
-  addWall(356, 648, 302, 684, 0.5, WOOD, 5);
-  addWall(302, 690, 338, 780, 0.3, WOOD, 5);
-  addWall(118, 500, 132, 640, 0.45, '#6e8f62', 3.5);
-  addWall(322, 508, 306, 640, 0.45, '#6e8f62', 3.5);
+  // ---- Lower playfield lanes (Williams-style) ----
+  // Left outlane is the chute between the cabinet wall (x=22) and this guide.
+  // The guide meets the flipper pivot so there is no gap beside the flipper.
+  // Only the outlane mouth and the center gap between flipper tips can drain.
+  addWall(78, 500, 78, 648, 0.62, '#f5c400', 5);
+  addWall(78, 648, 132, 684, 0.55, '#f5c400', 5);
+  addWall(132, 690, 96, 780, 0.35, '#f5c400', 5); // seals under the left flipper
 
-  // Shimmy ramp. Rails exist on both decks so the ball visibly climbs and can roll back.
-  addWall(372, 450, 352, 236, 0.32, '#7a5a32', 4, 'wall', 'lower');
-  addWall(352, 236, 300, 162, 0.32, '#7a5a32', 4, 'wall', 'lower');
-  addWall(408, 450, 388, 220, 0.28, '#8b6840', 4, 'wall', 'lower');
-  addWall(388, 220, 336, 150, 0.28, '#8b6840', 4, 'wall', 'lower');
+  // Right outlane sits just left of the shooter divider and mirrors the left.
+  addWall(356, 500, 356, 648, 0.62, '#f5c400', 5);
+  addWall(356, 648, 302, 684, 0.55, '#f5c400', 5);
+  addWall(302, 690, 338, 780, 0.35, '#f5c400', 5);
 
+  // Inlane feed rails — roll a saved ball onto the flipper, not into the gap
+  addWall(112, 508, 128, 640, 0.5, '#00e5ff', 3.5);
+  addWall(322, 508, 306, 640, 0.5, '#00e5ff', 3.5);
+
+  // Knight ramp (right orbit) — inner rail. A strong up-shot enters the loft.
+  addWall(370, 455, 370, 168, 0.42, '#ff2ebd', 4);
+  // Pop Bumpers (aligned with Spare's Run board zones)
   const bumpers = [
-    { id: 'bell', x: 210, y: 400, r: 22, color: '#e2b657', label: 'BELL', points: 250, kick: 520, flash: 0, type: 'bell', deck: 'lower' },
-    { id: 'mc1', x: 214, y: 176, r: 18, color: '#d7c4a0', label: 'CORE', points: 150, kick: 500, flash: 0, type: 'core', deck: 'upper' },
-    { id: 'mc2', x: 268, y: 168, r: 16, color: '#c46a4a', label: 'CORE', points: 150, kick: 500, flash: 0, type: 'core', deck: 'upper' },
-    { id: 'rocket', x: 292, y: 206, r: 14, color: '#a84832', label: 'RCKT', points: 300, kick: 480, flash: 0, type: 'core', deck: 'upper' },
-    { id: 'emp', x: 250, y: 470, r: 20, color: '#7eb0c8', label: 'EMP', points: 200, kick: 500, flash: 0, type: 'emp', deck: 'lower' },
-    { id: 'pool', x: 300, y: 400, r: 26, color: '#3e8f6a', label: 'SWAMP', points: 200, kick: 0, flash: 0, type: 'pool', deck: 'lower' }
+    { id: 'bell', x: 150, y: 390, r: 22, color: '#f5c400', label: 'BELL', points: 250, kick: 520, flash: 0, type: 'bell', deck: 'lower' },
+    { id: 'mc1', x: 188, y: 168, r: 20, color: '#00e5ff', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'mc2', x: 248, y: 148, r: 20, color: '#ff2ebd', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'mc3', x: 228, y: 208, r: 18, color: '#4d7cff', label: 'CORE', points: 150, kick: 540, flash: 0, type: 'core', deck: 'upper' },
+    { id: 'emp', x: 118, y: 430, r: 22, color: '#00c8ff', label: 'EMP', points: 200, kick: 500, flash: 0, type: 'emp', deck: 'lower' },
+    { id: 'pool', x: 250, y: 430, r: 24, color: '#00ffd5', label: 'HOVER', points: 200, kick: 500, flash: 0, type: 'pool', deck: 'lower' },
+    { id: 'rocket', x: 300, y: 188, r: 16, color: '#ff5252', label: 'RCKT', points: 300, kick: 520, flash: 0, type: 'core', deck: 'upper' }
   ];
 
+  // Top-center: TRANSPORTER PAD (3 rollover lanes to advance multiplier 1x -> 5x)
   const rollovers = [
-    { x: 196, y: 150, r: 11, lit: false, cooldown: 0 },
-    { x: 230, y: 146, r: 11, lit: false, cooldown: 0 },
-    { x: 264, y: 150, r: 11, lit: false, cooldown: 0 }
+    { x: 150, y: 118, r: 13, lit: false, cooldown: 0 },
+    { x: 196, y: 108, r: 13, lit: false, cooldown: 0 },
+    { x: 242, y: 118, r: 13, lit: false, cooldown: 0 }
   ];
+  addWall(172, 96, 172, 132, 0.5, '#2dff7a', 3, 'wall', 'upper');
+  addWall(220, 96, 220, 132, 0.5, '#2dff7a', 3, 'wall', 'upper');
 
-  // Loft shell is UPPER ONLY. A ball on the main deck never touches it.
-  addWall(168, 132, 330, 132, 0.42, '#3f5c38', 4, 'wall', 'upper');
-  addWall(168, 132, 168, 250, 0.48, '#3f5c38', 4, 'wall', 'upper');
-  addWall(330, 132, 330, 248, 0.48, '#3f5c38', 4, 'wall', 'upper');
+  // Loft (second story). Missing the upper flippers DROPS you to the main
+  // flippers — it does not drain. That is the Black Knight rule.
+  // Loft shell is solid on the main deck (the ball plays around it, not through it).
+  // Upper deck uses the same walls but has no floor, so a miss drops back down.
+  addWall(64, 96, 330, 96, 0.4, '#ff2ebd', 4, 'wall', 'both');
+  addWall(64, 96, 64, 276, 0.5, '#ff2ebd', 4, 'wall', 'both');
+  addWall(330, 96, 330, 210, 0.5, '#ff2ebd', 4, 'wall', 'both');
+  addWall(64, 276, 330, 276, 0.35, '#ff2ebd', 5, 'wall', 'lower');
+  addWall(64, 248, 108, 292, 0.45, '#ff2ebd', 4, 'wall', 'upper');
+  addWall(330, 230, 286, 292, 0.45, '#ff2ebd', 4, 'wall', 'upper');
 
+  // Upper-left: EVILBOT NEST (bank of 3 amber/red drop targets)
   const dropTargets = [
-    { x: 168, y: 330, r: 10, hit: false, color: '#c4483a' },
-    { x: 168, y: 358, r: 10, hit: false, color: '#e09a3e' },
-    { x: 168, y: 386, r: 10, hit: false, color: '#c4483a' }
+    { x: 48, y: 340, r: 10, hit: false, color: '#ff5252' },
+    { x: 48, y: 368, r: 10, hit: false, color: '#ff8c00' },
+    { x: 48, y: 396, r: 10, hit: false, color: '#ff5252' }
   ];
 
-  addWall(108, 500, 108, 558, 0.55, '#8a5a32', 3.5);
-  addWall(108, 558, 150, 586, 0.55, '#8a5a32', 3.5);
-  addWall(326, 500, 326, 558, 0.55, '#6e8f62', 3.5);
-  addWall(326, 558, 284, 586, 0.55, '#6e8f62', 3.5);
+  // Slingshots sit above the inlanes and kick back to the flippers
+  addWall(108, 500, 108, 558, 0.55, '#ff8c00', 3.5);
+  addWall(108, 558, 150, 586, 0.55, '#ff8c00', 3.5);
+  addWall(326, 500, 326, 558, 0.55, '#00e5ff', 3.5);
+  addWall(326, 558, 284, 586, 0.55, '#00e5ff', 3.5);
 
   const slingshots = [
     {
       pts: [{ x: 108, y: 500 }, { x: 108, y: 558 }, { x: 150, y: 586 }],
-      color: '#8a5a32',
+      color: '#ff8c00',
       kickX: 280,
       kickY: -240,
       flash: 0
     },
     {
       pts: [{ x: 326, y: 500 }, { x: 326, y: 558 }, { x: 284, y: 586 }],
-      color: '#6e8f62',
+      color: '#00e5ff',
       kickX: -280,
       kickY: -240,
       flash: 0
@@ -930,8 +934,8 @@
     { x: 302, y: 676, r: 8, deck: 'lower' },
     { x: 78, y: 500, r: 7, deck: 'lower' },
     { x: 356, y: 500, r: 7, deck: 'lower' },
-    { x: 188, y: 236, r: 6, deck: 'upper' },
-    { x: 304, y: 236, r: 6, deck: 'upper' }
+    { x: 148, y: 258, r: 7, deck: 'upper' },
+    { x: 274, y: 258, r: 7, deck: 'upper' }
   ];
 
   // Lower flippers: rest-tip gap is a real center drain (~1 ball).
@@ -960,20 +964,20 @@
     {
       side: 'left',
       deck: 'upper',
-      px: 188, py: 234,
-      len: 36, rBase: 7, rTip: 5,
+      px: 148, py: 252,
+      len: 46, rBase: 8, rTip: 5.5,
       restAngle: 0.55,
-      upAngle: -0.45,
+      upAngle: -0.50,
       angle: 0.55,
       omega: 0
     },
     {
       side: 'right',
       deck: 'upper',
-      px: 304, py: 234,
-      len: 36, rBase: 7, rTip: 5,
+      px: 274, py: 252,
+      len: 46, rBase: 8, rTip: 5.5,
       restAngle: Math.PI - 0.55,
-      upAngle: Math.PI + 0.45,
+      upAngle: Math.PI + 0.50,
       angle: Math.PI - 0.55,
       omega: 0
     }
@@ -1039,55 +1043,19 @@
     screenShake = Math.min(8, Math.max(screenShake, amount));
   }
 
-  function parkInShooter(t) {
-    t.x = 435;
-    t.y = 695;
-    t.vx = 0;
-    t.vy = 0;
-    t.inShooter = true;
-    t.deck = 'lower';
-    t.trail = [];
-    t.captured = null;
-    t.captureT = 0;
-    t.poolLock = 0;
-    t.stuck = 0;
-  }
-
   function resetBallToShooter() {
-    balls = [makeBall()];
-    ball = balls[0];
+    ball.x = 435;
+    ball.y = 695;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.inShooter = true;
+    ball.deck = 'lower';
+    ball.trail = [];
     stuckTimer = 0;
     magnaLeft = 2;
+    rampCooldown = 0;
     plunger.charge = 0;
     plunger.charging = false;
-  }
-
-  function checkRepair() {
-    if (repair.coreOpen) return;
-    if (repair.nest && repair.emp && repair.bell) {
-      repair.coreOpen = true;
-      sfx.bankClear();
-      addShake(3.2);
-      setMarquee('MAKER CORE OPEN — CLIMB THE RAMP', 2.8);
-    }
-  }
-
-  function startMultiball(from) {
-    if (repair.used || balls.length > 1) return;
-    repair.used = true;
-    multiball = true;
-    balls.push(makeBall({
-      x: from.x - 18,
-      y: from.y + 8,
-      vx: -180,
-      vy: 240,
-      inShooter: false,
-      deck: 'upper'
-    }));
-    sfx.bankClear();
-    addShake(5);
-    addScore(2000, from.x, from.y - 18, '#e6c36a', 'MULTIBALL');
-    setMarquee('REPAIR COMPLETE — MULTIBALL', 2.8);
   }
 
   function startGame() {
@@ -1100,8 +1068,6 @@
     mode = 'PLAYING';
     particles.length = 0;
     popups.length = 0;
-    repair = { nest: false, emp: false, bell: false, coreOpen: false, used: false };
-    multiball = false;
     rollovers.forEach(r => { r.lit = false; r.cooldown = 0; });
     dropTargets.forEach(t => { t.hit = false; });
     resetBallToShooter();
@@ -1123,19 +1089,16 @@
     setMarquee('GAME OVER — HIT PLAY AGAIN', 5);
   }
 
-  function inOutlane(b) {
-    if (!b || b.deck !== 'lower' || b.inShooter || b.captured) return 0;
-    if (b.x < 84 && b.y > 530) return -1;
-    if (b.x > 348 && b.x < 410 && b.y > 530) return 1;
+  function inOutlane() {
+    if (ball.deck !== 'lower' || ball.inShooter) return 0;
+    if (ball.x < 84 && ball.y > 530) return -1;
+    if (ball.x > 348 && ball.x < 410 && ball.y > 530) return 1;
     return 0;
   }
 
   function doNudge() {
-    if (mode !== 'PLAYING' || tiltCooldown > 0) return;
-    const victim = balls.find(b => inOutlane(b) !== 0) || balls.find(b => !b.inShooter && !b.captured);
-    if (!victim) return;
-    ball = victim;
-    const lane = inOutlane(ball);
+    if (mode !== 'PLAYING' || ball.inShooter || tiltCooldown > 0) return;
+    const lane = inOutlane();
     if (lane !== 0 && magnaLeft > 0) {
       magnaLeft--;
       tiltCooldown = 0.45;
@@ -1145,7 +1108,7 @@
       addShake(3.5);
       sfx.ballSaved();
       setMarquee(`MAGNA-SAVE  •  ${magnaLeft} LEFT`, 1.6);
-      spawnParticles(ball.x, ball.y, '#c46a4a', 12, 180);
+      spawnParticles(ball.x, ball.y, '#ff2ebd', 12, 180);
       return;
     }
     tiltCooldown = 0.55;
@@ -1158,11 +1121,8 @@
       return;
     }
     const dir = (Math.random() < 0.5 ? -1 : 1);
-    for (const b of balls) {
-      if (b.inShooter || b.captured) continue;
-      b.vx += dir * 95;
-      b.vy -= 130;
-    }
+    ball.vx += dir * 95;
+    ball.vy -= 130;
     addShake(4.5);
     sfx.nudge();
     setMarquee(lane !== 0 ? 'OUTLANE — NO MAGNA LEFT' : 'NUDGE!', 0.9);
@@ -1272,18 +1232,18 @@
     prevLeft = input.left;
     prevRight = input.right;
 
-    const shooterBall = balls.find(b => b.inShooter);
-    if (shooterBall && input.launch) {
+    // Plunger charging & release
+    if (ball.inShooter && input.launch) {
       plunger.charging = true;
       plunger.charge = Math.min(1, plunger.charge + dt * 1.45);
     } else if (plunger.charging) {
-      if (shooterBall && shooterBall.y > 620) {
+      if (ball.inShooter && ball.y > 620) {
         const launchSpeed = 690 + plunger.charge * 460;
-        shooterBall.vy = -launchSpeed;
-        shooterBall.vx = -6 - Math.random() * 8;
+        ball.vy = -launchSpeed;
+        ball.vx = -6 - Math.random() * 8;
         sfx.plungerRelease(plunger.charge);
-        spawnParticles(shooterBall.x, shooterBall.y + BALL_R, '#e2b657', 10, 160);
-        ballSaveTimer = 8.0;
+        spawnParticles(ball.x, ball.y + BALL_R, '#f5c400', 10, 160);
+        ballSaveTimer = 8.0; // 8-second blinking green BALL SAVE!
         setMarquee('BALL SAVE ACTIVE • CLEAR THE FLOOR!', 2.4);
       }
       plunger.charging = false;
@@ -1329,30 +1289,6 @@
         }
       }
 
-      for (let bi = 0; bi < balls.length; bi++) {
-        ball = balls[bi];
-        if (ball.poolLock > 0) ball.poolLock = Math.max(0, ball.poolLock - subDt);
-        if (ball.captured === 'swamp') {
-          const pool = bumpers.find(p => p.type === 'pool');
-          ball.x = pool.x;
-          ball.y = pool.y;
-          ball.vx = 0;
-          ball.vy = 0;
-          ball.captureT -= subDt;
-          if (ball.captureT <= 0) {
-            ball.captured = null;
-            ball.poolLock = 0.8;
-            const ang = -Math.PI / 2 + (Math.random() - 0.5) * 0.85;
-            ball.vx = Math.cos(ang) * 700;
-            ball.vy = Math.sin(ang) * 700;
-            pool.flash = 0.25;
-            sfx.slingshot();
-            spawnParticles(pool.x, pool.y, '#8fce78', 14, 200);
-            addScore(200, pool.x, pool.y - 30, '#d5ecd0', 'SWAMP KICK');
-          }
-          continue;
-        }
-
       // Gravity & subtle air drag
       ball.vy += GRAVITY * subDt;
       ball.vx *= 0.9996;
@@ -1369,14 +1305,15 @@
       ball.x += ball.vx * subDt;
       ball.y += ball.vy * subDt;
 
-      if (ball.inShooter && (ball.y < 150 || ball.x < PLAY_RIGHT - BALL_R - 2)) {
+      // Check exit from shooter lane
+      if (ball.inShooter && ball.x < PLAY_RIGHT - BALL_R - 2) {
         ball.inShooter = false;
       }
 
-      // Falling back down the shooter is blocked. The sky lane above this stays open.
-      if (!ball.inShooter && ball.vy > 0 && ball.y > 160 && ball.x > PLAY_RIGHT - BALL_R) {
-        ball.x = PLAY_RIGHT - BALL_R - 1;
-        ball.vx = -Math.abs(ball.vx) * 0.45;
+      // One-way gate at top of shooter lane divider (prevents ball re-entering shooter lane)
+      if (!ball.inShooter && ball.y < 218 && ball.x > PLAY_RIGHT - BALL_R) {
+        ball.x = PLAY_RIGHT - BALL_R;
+        if (ball.vx > 0) ball.vx = -Math.abs(ball.vx) * 0.5;
       }
 
       // Static walls — only the deck the ball is actually on
@@ -1429,19 +1366,6 @@
         const minDist = BALL_R + b.r;
         const distSq = dx * dx + dy * dy;
         if (distSq < minDist * minDist && distSq > 1e-6) {
-          if (b.type === 'pool') {
-            if ((ball.poolLock || 0) > 0) continue;
-            ball.captured = 'swamp';
-            ball.captureT = 0.18;
-            ball.x = b.x;
-            ball.y = b.y;
-            ball.vx = 0;
-            ball.vy = 0;
-            b.flash = 0.3;
-            sfx.bumper(30);
-            setMarquee('SWAMP DRAIN', 0.8);
-            continue;
-          }
           const dist = Math.sqrt(distSq);
           const nx = dx / dist;
           const ny = dy / dist;
@@ -1455,29 +1379,16 @@
 
           if (b.type === 'bell') {
             sfx.bellChime();
-            if (!repair.bell) {
-              repair.bell = true;
-              setMarquee('BELL CLEARED', 1.4);
-              checkRepair();
-            } else {
-              setMarquee('FARMHOUSE BELL', 1.1);
-            }
+            setMarquee('BUZZER BELL BONUS!', 1.5);
           } else if (b.type === 'emp') {
             sfx.empZap();
-            if (!repair.emp) {
-              repair.emp = true;
-              setMarquee('EMP TOWER CLEARED', 1.4);
-              checkRepair();
-            } else {
-              setMarquee('EMP TOWER', 1.1);
-            }
-          } else if (repair.coreOpen) {
-            sfx.bumper(80);
-            setMarquee('MAKER CORE', 1.0);
-            startMultiball(ball);
+            setMarquee('EMP TOWER SURGE!', 1.4);
+          } else if (b.type === 'pool') {
+            sfx.bumper(140);
+            setMarquee('POOL HOVER BOOST!', 1.3);
           } else {
-            sfx.bumper(Math.random() * 80);
-            setMarquee('CORE SEALED — CLEAR THE FLOOR', 1.3);
+            sfx.bumper(Math.random() * 120);
+            setMarquee('MAKER CORE HIT!', 1.2);
           }
 
           spawnParticles(b.x + nx * b.r, b.y + ny * b.r, b.color, 14, 210);
@@ -1498,14 +1409,16 @@
           spawnParticles(t.x, t.y, t.color, 10, 160);
           addScore(150, t.x + 18, t.y, '#ff8c00');
 
-          if (dropTargets.every(dt => dt.hit) && !repair.nest) {
-            repair.nest = true;
+          if (dropTargets.every(dt => dt.hit)) {
+            // Bank cleared!
             sfx.bankClear();
             addShake(4.5);
-            ballSaveTimer = Math.max(ballSaveTimer, 4.0);
-            addScore(1000, t.x + 24, t.y, '#e2b657', 'NEST CLEARED');
-            setMarquee('EVILBOT NEST CLEARED', 2.2);
-            checkRepair();
+            ballSaveTimer = Math.max(ballSaveTimer, 6.0);
+            addScore(1000, 100, 300, '#f5c400', 'CLEARED! +1000');
+            setMarquee('EVILBOTS CLEARED! +1000 & SAVE!', 2.6);
+            setTimeout(() => {
+              dropTargets.forEach(dt => { dt.hit = false; });
+            }, 900);
           }
         }
       }
@@ -1521,142 +1434,108 @@
         ball.y = plunger.restY + plunger.charge * plunger.maxPull - BALL_R;
         if (ball.vy > 0) ball.vy = 0;
       }
-
-      // Ramp mouth puts the ball on the loft without moving it. A miss falls off the open front.
-      if (!ball.inShooter && !ball.captured) {
-        if (ball.deck === 'lower' && ball.x < 318 && ball.x > 270 && ball.y < 175 && ball.y > 130 && ball.vy < -10) {
-          ball.deck = 'upper';
-          if (!ball.announcedLoft) {
-            ball.announcedLoft = true;
-            sfx.rollover(2);
-            setMarquee('ON THE LOFT', 1.2);
-          }
-        } else if (ball.deck === 'upper' && ball.y > 268) {
-          ball.deck = 'lower';
-          ball.announcedLoft = false;
-          if (ball.vy < 160) ball.vy = 160;
-          sfx.rollover(1);
-        }
-      }
-      } // each ball
-
-      for (let i = 0; i < balls.length; i++) {
-        for (let j = i + 1; j < balls.length; j++) {
-          const a = balls[i];
-          const c = balls[j];
-          if (a.deck !== c.deck || a.captured || c.captured) continue;
-          const dx = c.x - a.x;
-          const dy = c.y - a.y;
-          const minD = BALL_R * 2;
-          const d2 = dx * dx + dy * dy;
-          if (d2 < minD * minD && d2 > 1e-6) {
-            const d = Math.sqrt(d2);
-            const nx = dx / d;
-            const ny = dy / d;
-            const overlap = minD - d;
-            a.x -= nx * overlap * 0.5;
-            a.y -= ny * overlap * 0.5;
-            c.x += nx * overlap * 0.5;
-            c.y += ny * overlap * 0.5;
-            const dv = (c.vx - a.vx) * nx + (c.vy - a.vy) * ny;
-            if (dv < 0) {
-              a.vx += dv * nx;
-              a.vy += dv * ny;
-              c.vx -= dv * nx;
-              c.vy -= dv * ny;
-            }
-          }
-        }
-      }
-      if (balls[0]) ball = balls[0];
     }
 
-    for (const b of balls) {
-      if (b.deck !== 'upper' || b.captured) continue;
-      for (const r of rollovers) {
-        if (r.cooldown > 0) r.cooldown -= dt;
-        const d = Math.hypot(b.x - r.x, b.y - r.y);
-        if (d < r.r + BALL_R * 0.6 && r.cooldown <= 0) {
-          r.cooldown = 0.45;
-          if (!r.lit) {
-            r.lit = true;
-            sfx.rollover(multiplier);
-            spawnParticles(r.x, r.y, '#8fce78', 8, 130);
-            addScore(100, r.x, r.y - 10, '#8fce78');
-          }
-          if (rollovers.every(ro => ro.lit)) {
-            multiplier = Math.min(5, multiplier + 1);
-            updateHUD();
-            sfx.bankClear();
-            spawnParticles(230, 150, '#e2b657', 18, 220);
-            addScore(500, 230, 170, '#e2b657', `TRANSPORTER ${multiplier}x!`);
-            setMarquee(`MULTIPLIER ADVANCED TO ${multiplier}x!`, 2.4);
-            rollovers.forEach(ro => { ro.lit = false; });
-          }
+    if (rampCooldown > 0) rampCooldown -= dt;
+
+    // Knight ramp: a hard shot up the right orbit climbs to the loft
+    if (ball.deck === 'lower' && !ball.inShooter && rampCooldown <= 0
+        && ball.x > 378 && ball.x < 408 && ball.y < 195 && ball.vy < -260) {
+      ball.deck = 'upper';
+      ball.x = 112;
+      ball.y = 178;
+      ball.vx = -40;
+      ball.vy = 40;
+      rampCooldown = 1.2;
+      sfx.bankClear();
+      addShake(3);
+      addScore(500, 220, 150, '#ff2ebd', 'LOFT!');
+      setMarquee('UPPER LOFT — CLEAR THE CORES', 2.2);
+    }
+
+    // Missing the loft flippers drops you back to the main flippers. Not a drain.
+    if (ball.deck === 'upper' && ball.y > 305) {
+      ball.deck = 'lower';
+      ball.x = Math.max(110, Math.min(320, ball.x));
+      ball.y = 360;
+      ball.vy = Math.max(180, Math.min(420, Math.abs(ball.vy)));
+      ball.vx *= 0.4;
+      rampCooldown = 0.8;
+      sfx.rollover(1);
+      setMarquee('LOFT DROP — BACK TO THE FLOOR', 1.6);
+    }
+
+    // Rollover lanes (TRANSPORTER PAD) — loft only
+    if (ball.deck === 'upper') {
+    for (const r of rollovers) {
+      if (r.cooldown > 0) r.cooldown -= dt;
+      const d = Math.hypot(ball.x - r.x, ball.y - r.y);
+      if (d < r.r + BALL_R * 0.6 && r.cooldown <= 0) {
+        r.cooldown = 0.45;
+        if (!r.lit) {
+          r.lit = true;
+          sfx.rollover(multiplier);
+          spawnParticles(r.x, r.y, '#2dff7a', 8, 130);
+          addScore(100, r.x, r.y - 10, '#2dff7a');
+        }
+        if (rollovers.every(ro => ro.lit)) {
+          multiplier = Math.min(5, multiplier + 1);
+          updateHUD();
+          sfx.bankClear();
+          spawnParticles(217, 105, '#ff2ebd', 22, 240);
+          addScore(500, 217, 130, '#ff2ebd', `TRANSPORTER ${multiplier}x!`);
+          setMarquee(`MULTIPLIER ADVANCED TO ${multiplier}x!`, 2.4);
+          rollovers.forEach(ro => { ro.lit = false; });
         }
       }
     }
-
-    for (const b of balls) {
-      if (b.captured) {
-        b.trail = [];
-        b.stuck = 0;
-        continue;
-      }
-      if (!b.inShooter && Math.hypot(b.vx, b.vy) < 42) {
-        b.stuck += dt;
-        if (b.stuck > 1.5) {
-          b.vx = (b.x < 230 ? 1 : -1) * 170;
-          b.vy = -250;
-          b.stuck = 0;
-        }
-      } else {
-        b.stuck = 0;
-      }
-      if (Math.hypot(b.vx, b.vy) > 120) {
-        b.trail.push({ x: b.x, y: b.y });
-        if (b.trail.length > 8) b.trail.shift();
-      } else if (b.trail.length > 0) {
-        b.trail.shift();
-      }
     }
 
-    for (let i = balls.length - 1; i >= 0; i--) {
-      const b = balls[i];
-      if (!(b.deck === 'lower' && !b.captured && b.y > H + BALL_R * 2)) continue;
+    // Ball-unstuck safeguard (outside shooter lane)
+    if (!ball.inShooter && Math.hypot(ball.vx, ball.vy) < 28) {
+      stuckTimer += dt;
+      if (stuckTimer > 2.0) {
+        ball.vx = (ball.x < 217 ? 1 : -1) * 140;
+        ball.vy = -210;
+        stuckTimer = 0;
+        setMarquee('AUTO-KICK UNSTUCK', 1.2);
+      }
+    } else {
+      stuckTimer = 0;
+    }
+
+    // Ball trail
+    if (Math.hypot(ball.vx, ball.vy) > 120) {
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 9) ball.trail.shift();
+    } else if (ball.trail.length > 0) {
+      ball.trail.shift();
+    }
+
+    // Drain only on the main deck. The loft drops you back; it does not eat the ball.
+    if (ball.deck === 'lower' && ball.y > H + BALL_R * 2) {
       if (ballSaveTimer > 0) {
         sfx.ballSaved();
-        parkInShooter(b);
-        b.vy = -980;
-        b.vx = -10;
-        setMarquee('BALL SAVED! BACK IN ACTION!', 2.2);
-        addScore(0, 230, 520, '#8fce78', 'BALL SAVED!');
-        continue;
-      }
-      if (balls.length > 1) {
-        balls.splice(i, 1);
-        multiball = false;
-        ball = balls[0];
-        sfx.drain();
-        setMarquee('MULTIBALL OVER', 1.8);
-        continue;
-      }
-      sfx.drain();
-      ballNum++;
-      if (ballNum > MAX_BALLS) {
-        triggerGameOver();
+        resetBallToShooter();
+        // Auto-launch saved ball right back into action!
+        ball.vy = -980;
+        ball.vx = -10;
+        ballSaveTimer = 0;
+        setMarquee('BALL SAVED! BACK IN ACTION!', 2.5);
+        addScore(0, 217, 500, '#2dff7a', 'BALL SAVED!');
       } else {
-        multiplier = 1;
-        updateHUD();
-        magnaLeft = 2;
-        parkInShooter(balls[0]);
-        ball = balls[0];
-        plunger.charge = 0;
-        plunger.charging = false;
-        setMarquee(`BALL ${ballNum} READY — LAUNCH!`, 2.4);
+        sfx.drain();
+        ballNum++;
+        if (ballNum > MAX_BALLS) {
+          triggerGameOver();
+        } else {
+          multiplier = 1;
+          updateHUD();
+          resetBallToShooter();
+          setMarquee(`BALL ${ballNum} READY — LAUNCH!`, 2.5);
+        }
       }
     }
-    if (balls[0]) ball = balls[0];
 
     // Decay flashes & shake
     for (const b of bumpers) b.flash = Math.max(0, b.flash - dt);
@@ -1691,152 +1570,12 @@
   // =========================================================================
   // RENDERING
   // =========================================================================
-  function inkLabel(text, x, y) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.font = '700 8px Chakra Petch, sans-serif';
-    ctx.fillStyle = 'rgba(28, 22, 14, 0.82)';
-    ctx.fillText(text, x, y);
-    ctx.restore();
-  }
-
-  function drawJungleInk(time) {
-    const sway = Math.sin(time * 1.4) * 2;
-    ctx.save();
-    // Stone sky-lane
-    ctx.fillStyle = '#6d6458';
-    ctx.fillRect(150, 28, 280, 62);
-    ctx.fillStyle = '#4e6a45';
-    ctx.fillRect(24, 100, 130, 430);
-    // Swamp
-    ctx.beginPath();
-    ctx.ellipse(300, 400, 48, 34, 0, 0, Math.PI * 2);
-    const swamp = ctx.createRadialGradient(292, 392, 4, 300, 400, 48);
-    swamp.addColorStop(0, '#1f6e62');
-    swamp.addColorStop(1, '#12382e');
-    ctx.fillStyle = swamp;
-    ctx.fill();
-    // Vines
-    ctx.strokeStyle = '#1d4a28';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(30, 80);
-    ctx.quadraticCurveTo(70 + sway, 180, 40, 320);
-    ctx.quadraticCurveTo(20, 420, 48, 560);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(400, 160);
-    ctx.quadraticCurveTo(360 + sway, 280, 390, 420);
-    ctx.stroke();
-    // Farmhouse bell housing
-    ctx.fillStyle = '#8d6a3a';
-    ctx.fillRect(196, 368, 28, 8);
-    ctx.beginPath();
-    ctx.arc(210, 392, 16, Math.PI, 0);
-    ctx.fillStyle = '#d7b15a';
-    ctx.fill();
-    ctx.fillStyle = '#6a4a28';
-    ctx.fillRect(208, 360, 4, 14);
-    // Ruined machines
-    ctx.fillStyle = '#5a4034';
-    ctx.fillRect(230, 448, 36, 28);
-    ctx.fillStyle = '#7a8490';
-    ctx.fillRect(236, 442, 8, 18);
-    // Lander pod
-    ctx.beginPath();
-    ctx.arc(120, 560, 22, 0, Math.PI * 2);
-    ctx.fillStyle = '#a85a32';
-    ctx.fill();
-    ctx.fillStyle = '#2a2118';
-    ctx.fillRect(108, 552, 24, 10);
-    // Crates / wobble
-    ctx.fillStyle = '#7a5a32';
-    ctx.fillRect(70, 520, 16, 14);
-    ctx.fillRect(88, 532, 14, 12);
-    ctx.fillStyle = '#4a3424';
-    ctx.fillRect(18, 620, 444, 150);
-    ctx.fillStyle = '#3a2818';
-    ctx.fillRect(90, 700, 250, 70);
-    ctx.textAlign = 'center';
-    ctx.font = '800 18px Orbitron, sans-serif';
-    ctx.fillStyle = 'rgba(48, 36, 22, 0.55)';
-    ctx.fillText("SPARE'S RUN", 230, 520);
-    ctx.font = '700 9px Share Tech Mono, monospace';
-    ctx.fillText('CLEAR THE FLOOR  /  REPAIR THE MAKER', 230, 536);
-    ctx.restore();
-  }
-
-  function paintZoneLabels() {
-    ctx.save();
-    inkLabel('SKY LANE', 300, 58);
-    inkLabel('TRANSPORTER', 230, 142);
-    inkLabel('MAKER LOFT', 250, 214);
-    inkLabel('ROCKET', 292, 198);
-    inkLabel('BELL', 210, 424);
-    inkLabel('EVILBOT NEST', 168, 316);
-    inkLabel('EMP TOWER', 250, 498);
-    inkLabel('SWAMP', 300, 432);
-    inkLabel('SHIMMY RAMP', 392, 340);
-    inkLabel('CANISTER', 120, 300);
-    inkLabel('ROLLER', 210, 300);
-    inkLabel('BLIND DROP', 230, 286);
-    inkLabel('WOBBLE', 96, 512);
-    inkLabel('LANDER', 120, 590);
-    inkLabel('PARALLEL', 250, 560);
-    inkLabel('TILT WALK', 217, 610);
-    inkLabel('CRANE', 330, 470);
-    ctx.restore();
-  }
-
-  function underPlatform(b) {
-    return b.deck === 'lower' && b.x > 158 && b.x < 342 && b.y > 118 && b.y < 262;
-  }
-
-  function drawPlatform(deckOnTop) {
-    ctx.save();
-    if (!deckOnTop) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      ctx.fillRect(176, 168, 160, 110);
-      ctx.fillStyle = '#3a2a1c';
-      ctx.fillRect(172, 248, 12, 52);
-      ctx.fillRect(312, 248, 12, 52);
-      ctx.fillRect(172, 150, 10, 28);
-      ctx.fillRect(314, 150, 10, 28);
-    } else {
-      ctx.fillStyle = '#6d4c30';
-      ctx.fillRect(164, 128, 172, 128);
-      ctx.strokeStyle = 'rgba(30, 18, 10, 0.35)';
-      ctx.lineWidth = 1;
-      for (let y = 140; y < 250; y += 11) {
-        ctx.beginPath();
-        ctx.moveTo(166, y);
-        ctx.lineTo(334, y);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = '#8d9280';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(164, 128);
-      ctx.lineTo(336, 128);
-      ctx.moveTo(164, 128);
-      ctx.lineTo(164, 252);
-      ctx.moveTo(336, 128);
-      ctx.lineTo(336, 156);
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(230, 214, 180, 0.85)';
-      ctx.font = '700 8px Chakra Petch, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(repair.coreOpen ? 'CORE OPEN' : 'CORE SEALED', 176, 246);
-    }
-    ctx.restore();
-  }
-
   function drawBackground(time) {
     // Dark brushed metal base
     const grad = ctx.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, '#243024');
-    grad.addColorStop(0.45, '#1a2418');
-    grad.addColorStop(1, '#14110e');
+    grad.addColorStop(0, '#0f1624');
+    grad.addColorStop(0.5, '#0b101a');
+    grad.addColorStop(1, '#080b12');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
@@ -1866,27 +1605,126 @@
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, W, H);
     } else {
-      drawJungleInk(time);
+      // Enhanced procedural sci-fi circuit grid with animated glows
+      ctx.save();
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.07)';
+      ctx.lineWidth = 1;
+      for (let x = 22; x < PLAY_RIGHT; x += 24) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, H);
+        ctx.stroke();
+      }
+      for (let y = 0; y < H; y += 24) {
+        ctx.beginPath();
+        ctx.moveTo(PLAY_LEFT, y);
+        ctx.lineTo(PLAY_RIGHT, y);
+        ctx.stroke();
+      }
+      // Animated pulsing circuit traces
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(45, 255, 122, ${0.18 + pulse * 0.15})`;
+      ctx.shadowColor = '#2dff7a';
+      ctx.shadowBlur = 8 * pulse;
+      ctx.beginPath();
+      ctx.moveTo(217, 90); ctx.lineTo(217, 200); ctx.lineTo(306, 182); ctx.lineTo(362, 224);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(0, 229, 255, ${0.15 + pulse * 0.12})`;
+      ctx.shadowColor = '#00e5ff';
+      ctx.beginPath();
+      ctx.moveTo(100, 162); ctx.lineTo(160, 200); ctx.lineTo(106, 312); ctx.lineTo(274, 392);
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgba(255, 46, 189, ${0.12 + pulse * 0.1})`;
+      ctx.shadowColor = '#ff2ebd';
+      ctx.beginPath();
+      ctx.moveTo(302, 258); ctx.lineTo(228, 215); ctx.lineTo(178, 112);
+      ctx.stroke();
+      ctx.restore();
+
+      // Floating neon nodes
+      ctx.save();
+      const nodes = [[100,162],[306,182],[362,224],[302,258],[106,312],[274,392],[228,215]];
+      nodes.forEach((n, i) => {
+        const np = 0.6 + 0.4 * Math.sin(time * 3 + i);
+        ctx.beginPath();
+        ctx.arc(n[0], n[1], 3 + np, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(0, 229, 255, ${0.4 + np * 0.4})`;
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 12 * np;
+        ctx.fill();
+      });
+      ctx.restore();
+
+      // Center Playfield Logo Art with stronger glow
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '900 26px Orbitron, sans-serif';
+      ctx.fillStyle = `rgba(245, 196, 0, ${0.25 + pulse * 0.15})`;
+      ctx.shadowColor = '#f5c400';
+      ctx.shadowBlur = 12;
+      ctx.fillText("SPARE'S RUN", 217, 470);
+      ctx.font = '700 11px Share Tech Mono, monospace';
+      ctx.fillStyle = `rgba(0, 229, 255, ${0.35 + pulse * 0.2})`;
+      ctx.shadowColor = '#00e5ff';
+      ctx.fillText('CLEAR THE FLOOR • REPAIR THE MAKER', 217, 492);
+      ctx.restore();
     }
 
+    // Zone labels (shown when no image loaded or when Calibrate outlines are on)
     if (!bgImage || showZoneOutlines) {
-      paintZoneLabels();
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.font = '700 9px Chakra Petch, sans-serif';
+      ctx.fillStyle = 'rgba(45, 255, 122, 0.85)';
+      ctx.fillText('TRANSPORTER PAD', 217, 74);
+
+      ctx.fillStyle = 'rgba(255, 46, 189, 0.85)';
+      ctx.fillText('MAKER CORE', 328, 150);
+
+      ctx.fillStyle = 'rgba(245, 196, 0, 0.9)';
+      ctx.fillText('BELL / BUZZER', 100, 130);
+
+      ctx.fillStyle = 'rgba(0, 200, 255, 0.9)';
+      ctx.fillText('EMP TOWER', 106, 352);
+
+      ctx.fillStyle = 'rgba(255, 140, 0, 0.9)';
+      ctx.save();
+      ctx.translate(36, 270);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('EVILBOT NEST', 0, 0);
+      ctx.restore();
+
+      ctx.fillStyle = 'rgba(0, 255, 213, 0.88)';
+      ctx.fillText('POOL HOVER', 274, 434);
+
+      // Shooter lane label
+      ctx.save();
+      ctx.translate(435, 460);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = 'rgba(245, 196, 0, 0.45)';
+      ctx.fillText('LAUNCH LANE', 0, 0);
+      ctx.restore();
+      ctx.restore();
     }
 
+    // Blinking green BALL SAVE indicator between flippers
     const saveBlink = ballSaveTimer > 0 && (ballSaveTimer > 2.5 || Math.floor(time * 10) % 2 === 0);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(217, 640, 15, 0, Math.PI * 2);
-    ctx.fillStyle = saveBlink ? 'rgba(143, 206, 120, 0.28)' : 'rgba(40, 32, 22, 0.45)';
+    ctx.arc(217, 616, 16, 0, Math.PI * 2);
+    ctx.fillStyle = saveBlink ? 'rgba(45, 255, 122, 0.25)' : 'rgba(255, 255, 255, 0.04)';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = saveBlink ? '#8fce78' : '#3a3228';
+    ctx.strokeStyle = saveBlink ? '#2dff7a' : '#253247';
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.font = '700 7.5px Chakra Petch, sans-serif';
-    ctx.fillStyle = saveBlink ? '#d7f5c8' : '#6a5c48';
-    ctx.fillText('BALL', 217, 638);
-    ctx.fillText('SAVE', 217, 647);
+    ctx.fillStyle = saveBlink ? '#2dff7a' : '#4a5a75';
+    ctx.fillText('BALL', 217, 614);
+    ctx.fillText('SAVE', 217, 623);
     ctx.restore();
   }
 
@@ -1896,7 +1734,7 @@
       ctx.beginPath();
       ctx.arc(post.x, post.y, post.r, 0, Math.PI * 2);
       ctx.fillStyle = '#e8eef8';
-      ctx.shadowColor = '#c6a15a';
+      ctx.shadowColor = post.deck === 'upper' ? '#ff2ebd' : '#f5c400';
       ctx.shadowBlur = 8;
       ctx.fill();
       ctx.lineWidth = 2;
@@ -1908,26 +1746,32 @@
 
   function drawLoft() {
     ctx.save();
+    ctx.fillStyle = 'rgba(8, 10, 18, 0.55)';
+    ctx.strokeStyle = '#ff2ebd';
+    ctx.lineWidth = 3;
+    ctx.shadowColor = '#ff2ebd';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.rect(60, 92, 274, 188);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255, 46, 189, 0.85)';
+    ctx.font = '700 10px Chakra Petch, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('LOFT', 70, 112);
+    ctx.fillStyle = 'rgba(255, 46, 189, 0.7)';
+    ctx.font = '700 8px Share Tech Mono, monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText('RAMP', 404, 340);
+    ctx.restore();
+
+    // Magna charges, drawn with the lower apron
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.font = '700 8px Share Tech Mono, monospace';
-    ctx.fillStyle = magnaLeft > 0 ? '#c46a4a' : '#5a5044';
-    ctx.fillText(`MAGNA ${magnaLeft}`, 217, 668);
-    const lamps = [
-      ['NEST', repair.nest],
-      ['EMP', repair.emp],
-      ['BELL', repair.bell],
-      ['CORE', repair.coreOpen]
-    ];
-    lamps.forEach((lamp, i) => {
-      const x = 168 + i * 32;
-      ctx.beginPath();
-      ctx.arc(x, 688, 5, 0, Math.PI * 2);
-      ctx.fillStyle = lamp[1] ? '#e2b657' : '#2a261c';
-      ctx.fill();
-      ctx.fillStyle = '#6a5c48';
-      ctx.font = '700 7px Share Tech Mono, monospace';
-      ctx.fillText(lamp[0], x, 702);
-    });
+    ctx.fillStyle = magnaLeft > 0 ? '#ff2ebd' : '#4a5568';
+    ctx.fillText(`MAGNA ${magnaLeft}`, 217, 640);
     ctx.restore();
   }
 
@@ -1935,9 +1779,10 @@
     ctx.save();
     ctx.lineCap = 'round';
     for (const w of walls) {
-      ctx.strokeStyle = 'rgba(42, 30, 20, 0.55)';
-      ctx.lineWidth = Math.max(2, w.width * 0.55);
-      ctx.shadowBlur = 0;
+      ctx.strokeStyle = w.color;
+      ctx.lineWidth = w.width;
+      ctx.shadowColor = w.color;
+      ctx.shadowBlur = w.color === '#00e5ff' ? 8 : 3;
       ctx.beginPath();
       ctx.moveTo(w.x1, w.y1);
       ctx.lineTo(w.x2, w.y2);
@@ -1982,12 +1827,12 @@
       ctx.save();
       ctx.beginPath();
       ctx.arc(r.x, r.y, r.r - 4, 0, Math.PI * 2);
-      ctx.fillStyle = r.lit ? '#d7e7b0' : 'rgba(80, 110, 60, 0.35)';
-      ctx.shadowColor = '#8fce78';
-      ctx.shadowBlur = r.lit ? 8 : 0;
+      ctx.fillStyle = r.lit ? '#2dff7a' : 'rgba(45, 255, 122, 0.14)';
+      ctx.shadowColor = '#2dff7a';
+      ctx.shadowBlur = r.lit ? 18 : 4;
       ctx.fill();
       ctx.lineWidth = 2;
-      ctx.strokeStyle = r.lit ? '#f4f7e4' : '#6e8f62';
+      ctx.strokeStyle = r.lit ? '#d8ffe7' : '#2dff7a';
       ctx.stroke();
       ctx.restore();
     }
@@ -2098,76 +1943,70 @@
 
       ctx.save();
       ctx.lineCap = 'round';
-      ctx.shadowBlur = 0;
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 10;
 
-      ctx.strokeStyle = '#6e1c22';
+      // Outer neon casing
+      ctx.strokeStyle = '#00e5ff';
       ctx.lineWidth = f.rBase * 2;
       ctx.beginPath();
       ctx.moveTo(f.px, f.py);
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
-      ctx.strokeStyle = '#e4d2b4';
-      ctx.lineWidth = f.rTip * 1.2;
+      // Inner metallic core
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = '#e8f1ff';
+      ctx.lineWidth = f.rTip * 1.55;
       ctx.beginPath();
       ctx.moveTo(f.px, f.py);
       ctx.lineTo(tipX, tipY);
       ctx.stroke();
 
+      // Pivot bolt
       ctx.beginPath();
       ctx.arc(f.px, f.py, 5, 0, Math.PI * 2);
-      ctx.fillStyle = '#c6a15a';
+      ctx.fillStyle = '#f5c400';
       ctx.fill();
       ctx.restore();
     }
   }
 
-  function drawOneBall(b) {
-    if (b.captured === 'swamp') {
-      ctx.save();
+  function drawBall() {
+    // Motion trail
+    for (let i = 0; i < ball.trail.length; i++) {
+      const pt = ball.trail[i];
+      const alpha = ((i + 1) / ball.trail.length) * 0.28;
       ctx.beginPath();
-      ctx.arc(b.x, b.y, BALL_R * 0.72, 0, Math.PI * 2);
-      ctx.fillStyle = '#1a3a32';
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-    for (let i = 0; i < b.trail.length; i++) {
-      const pt = b.trail[i];
-      const alpha = ((i + 1) / b.trail.length) * 0.22;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, BALL_R * (0.4 + 0.4 * (i / b.trail.length)), 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(220, 210, 190, ${alpha})`;
+      ctx.arc(pt.x, pt.y, BALL_R * (0.45 + 0.45 * (i / ball.trail.length)), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0, 229, 255, ${alpha})`;
       ctx.fill();
     }
+
+    // Steel ball with enhanced neon blue specular and rim light
     ctx.save();
     const grad = ctx.createRadialGradient(
-      b.x - BALL_R * 0.4, b.y - BALL_R * 0.4, 1,
-      b.x, b.y, BALL_R
+      ball.x - BALL_R * 0.4, ball.y - BALL_R * 0.4, 1,
+      ball.x, ball.y, BALL_R
     );
     grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.35, '#d7dbe2');
-    grad.addColorStop(0.72, '#6a7380');
-    grad.addColorStop(1, '#1a1c20');
+    grad.addColorStop(0.3, '#c0e0ff');
+    grad.addColorStop(0.7, '#4a6a9a');
+    grad.addColorStop(1, '#0a1220');
     ctx.beginPath();
-    ctx.arc(b.x, b.y, BALL_R, 0, Math.PI * 2);
+    ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI * 2);
     ctx.fillStyle = grad;
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 14;
     ctx.fill();
+
+    // Bright rim highlight
     ctx.beginPath();
-    ctx.arc(b.x, b.y, BALL_R - 1, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 1.2;
+    ctx.arc(ball.x, ball.y, BALL_R - 1, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.restore();
-  }
-
-  function drawBall(filter) {
-    for (const b of balls) {
-      const under = underPlatform(b);
-      if (filter === 'under' && !under) continue;
-      if (filter === 'over' && under) continue;
-      drawOneBall(b);
-    }
   }
 
   function drawParticles() {
@@ -2207,9 +2046,7 @@
     }
 
     drawBackground(time);
-    drawPlatform(false);
-    drawBall('under');
-    drawPlatform(true);
+    drawLoft();
     drawRollovers();
     drawWalls();
     drawSlingshots();
@@ -2218,8 +2055,7 @@
     drawBumpers(time);
     drawPlunger();
     drawFlippers();
-    drawBall('over');
-    drawLoft();
+    drawBall();
     drawParticles();
     drawPopups();
 
@@ -2438,6 +2274,14 @@
   window.addEventListener('load', () => {
     syncCalibUI();
     updateHUD();
+    // Auto-attempt ./run.jpg if hosted in the same folder
+    const autoImg = new Image();
+    autoImg.onload = () => {
+      bgImage = autoImg;
+      loadArtBtn.classList.add('active');
+      loadArtBtn.textContent = 'ART: ON';
+    };
+    autoImg.src = './run.jpg';
     requestAnimationFrame(loop);
   });
 })();
